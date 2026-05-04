@@ -7,6 +7,7 @@ import AppsScreen from '../screens/AppsScreen';
 import StatisticsScreen from '../screens/StatisticsScreen';
 import SettingsScreen from '../screens/SettingsScreen';
 import Ionicons from '@react-native-vector-icons/ionicons';
+import { useAppTheme } from '../context/ThemeContext';
 
 type TabParamList = {
   Home: undefined;
@@ -28,18 +29,29 @@ const tabIcons: Record<keyof TabParamList, IoniconName> = {
 };
 
 function Tabs() {
+  const { mode, palette } = useAppTheme();
+
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
         headerShown: false,
         tabBarActiveTintColor: '#7C5CFF',
-        tabBarInactiveTintColor: '#9aa0b4',
+        tabBarInactiveTintColor: palette.mutedText,
         tabBarStyle: {
-          backgroundColor: 'rgba(12,14,18,0.85)',
-          borderTopWidth: 0,
+          backgroundColor: palette.elevated,
+          borderTopWidth: 1,
+          borderTopColor: palette.border,
           position: 'absolute',
-          elevation: 10,
+          elevation: 12,
+          shadowColor: mode === 'dark' ? '#000000' : '#172033',
+          shadowOpacity: mode === 'dark' ? 0.35 : 0.08,
+          shadowRadius: 12,
+          shadowOffset: { width: 0, height: -4 },
           height: 64,
+        },
+        tabBarLabelStyle: {
+          fontSize: 12,
+          fontWeight: '600',
         },
         tabBarIcon: ({ color }) => {
           const iconName = tabIcons[route.name as keyof TabParamList];

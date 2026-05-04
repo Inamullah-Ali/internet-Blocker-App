@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, Image, TouchableOpacity } from 'react-native';
 import { Switch } from 'react-native-paper';
+import { useAppTheme } from '../context/ThemeContext';
 
 export type AppCardData = {
   id: string;
@@ -23,6 +24,30 @@ function getInitials(name: string) {
     .join('');
 }
 
+function getIconUri(icon?: string) {
+  if (!icon) {
+    return undefined;
+  }
+
+  const trimmed = icon.trim();
+
+  if (!trimmed) {
+    return undefined;
+  }
+
+  if (
+    trimmed.startsWith('data:') ||
+    trimmed.startsWith('file://') ||
+    trimmed.startsWith('content://') ||
+    trimmed.startsWith('http://') ||
+    trimmed.startsWith('https://')
+  ) {
+    return trimmed;
+  }
+
+  return `data:image/png;base64,${trimmed}`;
+}
+
 export default function AppCard({
   app,
   large,
@@ -36,9 +61,11 @@ export default function AppCard({
   enabled?: boolean;
   onToggle?: (value: boolean) => void;
 }) {
+  const { palette } = useAppTheme();
   const [internalEnabled, setInternalEnabled] = React.useState(app.blocked === undefined ? true : !app.blocked);
   const isEnabled = typeof enabled === 'boolean' ? enabled : internalEnabled;
   const subtitle = app.subtitle ?? [app.usage, app.network].filter(Boolean).join(' • ');
+  const iconUri = getIconUri(app.icon);
 
   const handleToggle = (value: boolean) => {
     if (onToggle) {
@@ -50,18 +77,18 @@ export default function AppCard({
   };
 
   return (
-    <TouchableOpacity activeOpacity={0.9} style={[styles.card, large && styles.cardLarge]}>
+    <TouchableOpacity activeOpacity={0.9} style={[styles.card, large && styles.cardLarge, { backgroundColor: palette.card, borderColor: palette.border }]}>
       <View style={styles.left}>
-        {app.icon ? (
-          <Image source={{ uri: app.icon }} style={styles.icon} />
+        {iconUri ? (
+          <Image source={{ uri: iconUri }} style={styles.icon} />
         ) : (
-          <View style={styles.fallbackIcon}>
-            <Text style={styles.fallbackIconText}>{getInitials(app.name)}</Text>
+          <View style={[styles.fallbackIcon, { backgroundColor: 'rgba(124, 92, 255, 0.18)' }]}>
+            <Text style={[styles.fallbackIconText, { color: palette.text }]}>{getInitials(app.name)}</Text>
           </View>
         )}
         <View style={{ marginLeft: 12 }}>
-          <Text style={styles.name}>{app.name}</Text>
-          {!!subtitle && <Text style={styles.usage}>{subtitle}</Text>}
+          <Text style={[styles.name, { color: palette.text }]}>{app.name}</Text>
+          {!!subtitle && <Text style={[styles.usage, { color: palette.mutedText }]}>{subtitle}</Text>}
         </View>
       </View>
       {showToggle ? (
@@ -79,7 +106,7 @@ const styles = StyleSheet.create({
     marginVertical: 8,
     padding: 12,
     borderRadius: 14,
-    backgroundColor: 'rgba(255,255,255,0.03)',
+    borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -95,12 +122,11 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 12,
-    backgroundColor: 'rgba(124, 92, 255, 0.22)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  fallbackIconText: { color: '#fff', fontSize: 18, fontWeight: '700' },
-  name: { color: '#fff', fontSize: 16, fontWeight: '700' },
-  usage: { color: '#9aa0b4', fontSize: 12, marginTop: 4 },
+  fallbackIconText: { fontSize: 18, fontWeight: '700' },
+  name: { fontSize: 16, fontWeight: '700' },
+  usage: { fontSize: 12, marginTop: 4 },
   right: { alignItems: 'center' },
 });

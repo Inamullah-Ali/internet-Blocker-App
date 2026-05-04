@@ -1,10 +1,13 @@
 import React from 'react';
 import { View, StyleSheet } from 'react-native';
+import { useAppTheme } from '../context/ThemeContext';
 
 export default function Skeleton({ style }: { style?: any }) {
-  return <View style={[styles.base, style]} />;
+  const { palette } = useAppTheme();
+
+  return <View style={[styles.base, { backgroundColor: palette.card }, style]} />;
 }
 
 const styles = StyleSheet.create({
-  base: { backgroundColor: 'rgba(255,255,255,0.03)', borderRadius: 10, height: 16 },
+  base: { borderRadius: 10, height: 16 },
 });

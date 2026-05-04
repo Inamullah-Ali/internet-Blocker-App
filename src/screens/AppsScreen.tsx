@@ -1,27 +1,64 @@
 import React from 'react';
-import { ActivityIndicator, FlatList, Platform, SafeAreaView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Platform, RefreshControl, SafeAreaView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Header from '../components/Header';
 import AppCard from '../components/AppCard';
 import { useInstalledApps } from '../context/InstalledAppsContext';
+import { useAppTheme } from '../context/ThemeContext';
 
 export default function AppsScreen() {
-  const { installedApps, loading, error, isAppVisible, setAppVisible } = useInstalledApps();
+  const { installedApps, loading, error, isAppVisible, setAppVisible, reloadApps } = useInstalledApps();
+  const { palette } = useAppTheme();
+  const [searchQuery, setSearchQuery] = React.useState('');
+  const [refreshing, setRefreshing] = React.useState(false);
+
+  const handleRefresh = React.useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await reloadApps();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [reloadApps]);
+
+  const filteredApps = React.useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+
+    if (!query) {
+      return installedApps;
+    }
+
+    return installedApps.filter((app) => {
+      return [app.name, app.packageName, app.subtitle]
+        .filter(Boolean)
+        .some((value) => value!.toLowerCase().includes(query));
+    });
+  }, [installedApps, searchQuery]);
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={[styles.container, { backgroundColor: palette.background }]}>
       <Header title="Apps" />
       <View style={styles.intro}>
-        <Text style={styles.subtitle}>
+        <Text style={[styles.subtitle, { color: palette.mutedText }]}>
           {Platform.OS === 'android'
-            ? 'Showing the launchable apps installed on this device.'
+            ? 'Installed on this device apps are listed here. Toggle them on to allow internet access, or off to block them.'
             : 'Installed app enumeration is only available on Android.'}
         </Text>
+        <TextInput
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          placeholder="Search apps"
+          placeholderTextColor={palette.mutedText}
+          style={[styles.searchInput, { color: palette.text, backgroundColor: palette.surface, borderColor: palette.border }]}
+          autoCorrect={false}
+          autoCapitalize="none"
+          clearButtonMode="while-editing"
+        />
       </View>
 
       {loading ? (
         <View style={styles.loading}>
           <ActivityIndicator color="#7C5CFF" />
-          <Text style={styles.loadingText}>Loading installed apps...</Text>
+          <Text style={[styles.loadingText, { color: palette.mutedText }]}>Loading installed apps...</Text>
         </View>
       ) : null}
 
@@ -29,9 +66,18 @@ export default function AppsScreen() {
 
       {!loading ? (
         <FlatList
-          data={installedApps}
+          data={filteredApps}
           keyExtractor={(app) => app.id}
-          contentContainerStyle={installedApps.length === 0 ? styles.emptyList : styles.list}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={handleRefresh}
+              tintColor="#7C5CFF"
+              colors={["#7C5CFF"]}
+              progressBackgroundColor={palette.surface}
+            />
+          }
+          contentContainerStyle={filteredApps.length === 0 ? styles.emptyList : styles.list}
           renderItem={({ item }) => (
             <AppCard
               app={item}
@@ -40,7 +86,11 @@ export default function AppsScreen() {
               onToggle={(value) => setAppVisible(item.id, value)}
             />
           )}
-          ListEmptyComponent={<Text style={styles.emptyState}>No apps were returned by the device.</Text>}
+          ListEmptyComponent={
+            <Text style={[styles.emptyState, { color: palette.mutedText }]}>
+              {searchQuery.trim() ? 'No apps match your search.' : 'No apps were returned by the device.'}
+            </Text>
+          }
         />
       ) : null}
     </SafeAreaView>
@@ -48,13 +98,21 @@ export default function AppsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#07070b' },
+  container: { flex: 1 },
   intro: { paddingHorizontal: 16, paddingTop: 8 },
-  subtitle: { color: '#9aa0b4', fontSize: 12, lineHeight: 18 },
+  subtitle: { fontSize: 12, lineHeight: 18 },
+  searchInput: {
+    marginTop: 12,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontSize: 14,
+    borderWidth: 1,
+  },
   loading: { padding: 16, alignItems: 'center', justifyContent: 'center', gap: 12 },
-  loadingText: { color: '#9aa0b4', fontSize: 13 },
+  loadingText: { fontSize: 13 },
   error: { color: '#FF6B6B', paddingHorizontal: 16, paddingTop: 8 },
   list: { paddingVertical: 16, paddingBottom: 32 },
   emptyList: { flexGrow: 1, justifyContent: 'center', padding: 16 },
-  emptyState: { color: '#9aa0b4', textAlign: 'center' },
+  emptyState: { textAlign: 'center' },
 });
