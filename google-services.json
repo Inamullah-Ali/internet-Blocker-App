@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "202988560698",
+    "project_id": "addblocker-50f54",
+    "storage_bucket": "addblocker-50f54.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:202988560698:android:558114c9f11a5e184e3003",
+        "android_client_info": {
+          "package_name": "com.myapp"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCyVxqj7W8L4jUs4ydLa0JX-YVzxUgCvro"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -7,6 +7,7 @@ export type InstalledApp = {
   icon?: string;
   subtitle?: string;
   systemApp?: boolean;
+  isSelfApp?: boolean;
 };
 
 type InstalledAppsModule = {

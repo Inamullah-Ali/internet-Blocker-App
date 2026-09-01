@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, Image, TouchableOpacity } from 'react-native';
 import { Switch } from 'react-native-paper';
+import Ionicons from '@react-native-vector-icons/ionicons';
 import { useAppTheme } from '../context/ThemeContext';
 
 export type AppCardData = {
@@ -54,12 +55,18 @@ export default function AppCard({
   showToggle = true,
   enabled,
   onToggle,
+  toggleDisabled = false,
+  showRemoveButton = false,
+  onRemove,
 }: {
   app: AppCardData;
   large?: boolean;
   showToggle?: boolean;
   enabled?: boolean;
   onToggle?: (value: boolean) => void;
+  toggleDisabled?: boolean;
+  showRemoveButton?: boolean;
+  onRemove?: () => void;
 }) {
   const { palette } = useAppTheme();
   const [internalEnabled, setInternalEnabled] = React.useState(app.blocked === undefined ? true : !app.blocked);
@@ -91,11 +98,15 @@ export default function AppCard({
           {!!subtitle && <Text style={[styles.usage, { color: palette.mutedText }]}>{subtitle}</Text>}
         </View>
       </View>
-      {showToggle ? (
-        <View style={styles.right}>
-          <Switch value={isEnabled} onValueChange={handleToggle} color="#7C5CFF" />
-        </View>
-      ) : null}
+      <View style={styles.right}>
+        {showToggle ? <Switch value={isEnabled} onValueChange={handleToggle} color="#7C5CFF" disabled={toggleDisabled} /> : null}
+        {showRemoveButton ? (
+          <TouchableOpacity onPress={onRemove} hitSlop={{ top: 8, left: 8, right: 8, bottom: 8 }} style={styles.removeButton}>
+            <Ionicons name="close-circle" size={20} color="#FF6B6B" />
+          </TouchableOpacity>
+        ) : null}
+        {app.systemApp ? <Text style={[styles.systemLabel, { color: palette.mutedText }]}>System</Text> : null}
+      </View>
     </TouchableOpacity>
   );
 }
@@ -128,5 +139,7 @@ const styles = StyleSheet.create({
   fallbackIconText: { fontSize: 18, fontWeight: '700' },
   name: { fontSize: 16, fontWeight: '700' },
   usage: { fontSize: 12, marginTop: 4 },
-  right: { alignItems: 'center' },
+  right: { alignItems: 'center', gap: 6, flexDirection: 'row' },
+  removeButton: { alignItems: 'center', justifyContent: 'center' },
+  systemLabel: { fontSize: 11, fontWeight: '700' },
 });

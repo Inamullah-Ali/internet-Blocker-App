@@ -1,7 +1,10 @@
 package com.myapp.appblocking
 
 import android.app.Activity
+import android.app.admin.DevicePolicyManager
 import android.content.Intent
+import android.content.ComponentName
+import android.net.Uri
 import android.net.VpnService
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.ActivityEventListener
@@ -9,7 +12,7 @@ import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
-import java.util.Locale
+import com.myapp.appblocking.admin.NetGuardDeviceAdminReceiver
 
 class AppBlockingModule(private val reactContext: ReactApplicationContext) :
   ReactContextBaseJavaModule(reactContext), ActivityEventListener {
@@ -20,6 +23,9 @@ class AppBlockingModule(private val reactContext: ReactApplicationContext) :
   private var pendingVpnPromise: Promise? = null
   private var pendingVpnPackageName: String? = null
   private var pendingVpnUid: Int = -1
+  private var pendingDeviceAdminPromise: Promise? = null
+  private var pendingUninstallPromise: Promise? = null
+  private var pendingUninstallPackageName: String? = null
 
   init {
     reactContext.addActivityEventListener(this)
@@ -29,6 +35,22 @@ class AppBlockingModule(private val reactContext: ReactApplicationContext) :
 
   override fun onActivityResult(activity: Activity, requestCode: Int, resultCode: Int, data: Intent?) {
     if (requestCode != VPN_PERMISSION_REQUEST_CODE) {
+      if (requestCode == DEVICE_ADMIN_REQUEST_CODE) {
+        val promise = pendingDeviceAdminPromise ?: return
+        pendingDeviceAdminPromise = null
+        promise.resolve(isDeviceAdminActive())
+        return
+      }
+
+      if (requestCode == UNINSTALL_REQUEST_CODE) {
+        val promise = pendingUninstallPromise ?: return
+        val packageName = pendingUninstallPackageName
+        pendingUninstallPromise = null
+        pendingUninstallPackageName = null
+        promise.resolve(resultCode == Activity.RESULT_OK || packageName == null)
+        return
+      }
+
       return
     }
 
@@ -130,6 +152,101 @@ class AppBlockingModule(private val reactContext: ReactApplicationContext) :
       putBoolean("vpnRunning", isVpnRunning)
     }
     promise.resolve(status)
+  }
+
+  @ReactMethod
+  fun isDeviceAdminActive(promise: Promise) {
+    promise.resolve(isDeviceAdminActive())
+  }
+
+  @ReactMethod
+  fun requestDeviceAdmin(promise: Promise) {
+    if (isDeviceAdminActive()) {
+      promise.resolve(true)
+      return
+    }
+
+    if (pendingDeviceAdminPromise != null) {
+      promise.reject("DEVICE_ADMIN_PENDING", "Device admin request is already in progress")
+      return
+    }
+
+    val activity = reactContext.currentActivity
+      ?: throw Exception("Device admin permission requires an active screen")
+
+    pendingDeviceAdminPromise = promise
+    val adminComponent = ComponentName(reactContext, NetGuardDeviceAdminReceiver::class.java)
+    val intent = Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN).apply {
+      putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, adminComponent)
+      putExtra(
+        DevicePolicyManager.EXTRA_ADD_EXPLANATION,
+        "Allow device admin so NetGuard can control app removal and related device management actions."
+      )
+    }
+
+    activity.startActivityForResult(intent, DEVICE_ADMIN_REQUEST_CODE)
+  }
+
+  @ReactMethod
+  fun uninstallApp(packageName: String, promise: Promise) {
+    try {
+      if (!isDeviceAdminActive()) {
+        promise.reject("DEVICE_ADMIN_REQUIRED", "Device admin permission is required to uninstall apps from NetGuard")
+        return
+      }
+
+      val activity = reactContext.currentActivity
+        ?: throw Exception("Uninstall requires an active screen")
+
+      if (pendingUninstallPromise != null) {
+        promise.reject("UNINSTALL_PENDING", "Another uninstall request is already in progress")
+        return
+      }
+
+      pendingUninstallPromise = promise
+      pendingUninstallPackageName = packageName
+
+      val intent = Intent(Intent.ACTION_DELETE).apply {
+        data = Uri.parse("package:$packageName")
+      }
+
+      activity.startActivityForResult(intent, UNINSTALL_REQUEST_CODE)
+    } catch (error: Exception) {
+      promise.reject("UNINSTALL_ERROR", error.message, error)
+    }
+  }
+
+  @ReactMethod
+  fun setSelfUninstallBlocked(blocked: Boolean, promise: Promise) {
+    try {
+      if (!isDeviceAdminActive()) {
+        promise.reject("DEVICE_ADMIN_REQUIRED", "Device admin permission is required to protect this app from uninstall")
+        return
+      }
+
+      val policyManager = reactContext.getSystemService(android.content.Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
+      val adminComponent = ComponentName(reactContext, NetGuardDeviceAdminReceiver::class.java)
+      policyManager.setUninstallBlocked(adminComponent, reactContext.packageName, blocked)
+      promise.resolve(true)
+    } catch (error: Exception) {
+      promise.reject("UNINSTALL_PROTECTION_ERROR", error.message, error)
+    }
+  }
+
+  @ReactMethod
+  fun isSelfUninstallBlocked(promise: Promise) {
+    try {
+      if (!isDeviceAdminActive()) {
+        promise.resolve(false)
+        return
+      }
+
+      val policyManager = reactContext.getSystemService(android.content.Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
+      val adminComponent = ComponentName(reactContext, NetGuardDeviceAdminReceiver::class.java)
+      promise.resolve(policyManager.isUninstallBlocked(adminComponent, reactContext.packageName))
+    } catch (error: Exception) {
+      promise.reject("UNINSTALL_PROTECTION_ERROR", error.message, error)
+    }
   }
 
   private fun hasVpnPermission(): Boolean {
@@ -252,6 +369,8 @@ class AppBlockingModule(private val reactContext: ReactApplicationContext) :
   companion object {
     private const val MODULE_NAME = "AppBlocking"
     private const val VPN_PERMISSION_REQUEST_CODE = 4621
+    private const val DEVICE_ADMIN_REQUEST_CODE = 4622
+    private const val UNINSTALL_REQUEST_CODE = 4623
   }
 
   private fun buildResultMap(packageName: String, uid: Int, method: String) =
@@ -261,4 +380,10 @@ class AppBlockingModule(private val reactContext: ReactApplicationContext) :
       putInt("uid", uid)
       putString("method", method)
     }
+
+  private fun isDeviceAdminActive(): Boolean {
+    val componentName = ComponentName(reactContext, NetGuardDeviceAdminReceiver::class.java)
+    val policyManager = reactContext.getSystemService(android.content.Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
+    return policyManager.isAdminActive(componentName)
+  }
 }

@@ -13,6 +13,8 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import MainNavigator from './src/navigation/MainNavigator';
 import { InstalledAppsProvider } from './src/context/InstalledAppsContext';
+import { AppLockProvider } from './src/context/AppLockContext';
+import AppLockGate from './src/components/AppLockGate';
 import { ThemeProvider, useAppTheme } from './src/context/ThemeContext';
 
 export default function App() {
@@ -35,11 +37,15 @@ function AppShell() {
             backgroundColor={palette.background}
             translucent={false}
           />
-          <InstalledAppsProvider>
-            <NavigationContainer theme={navigationTheme}>
-              <MainNavigator />
-            </NavigationContainer>
-          </InstalledAppsProvider>
+          <AppLockProvider>
+            <AppLockGate>
+              <InstalledAppsProvider>
+                <NavigationContainer theme={navigationTheme}>
+                  <MainNavigator />
+                </NavigationContainer>
+              </InstalledAppsProvider>
+            </AppLockGate>
+          </AppLockProvider>
         </PaperProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

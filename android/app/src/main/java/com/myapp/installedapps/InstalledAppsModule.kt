@@ -37,6 +37,7 @@ class InstalledAppsModule(private val reactContext: ReactApplicationContext) :
           val appName = resolveInfo.loadLabel(packageManager).toString()
           val packageName = activityInfo.packageName
           val isSystemApp = (applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+          val isSelfApp = packageName == reactContext.packageName
 
           if (uniqueAppsByPackage.containsKey(packageName)) {
             return@forEach
@@ -52,6 +53,7 @@ class InstalledAppsModule(private val reactContext: ReactApplicationContext) :
             putString("subtitle", packageName)
             putString("icon", icon)
             putBoolean("systemApp", isSystemApp)
+            putBoolean("isSelfApp", isSelfApp)
           }
 
           apps.pushMap(app)

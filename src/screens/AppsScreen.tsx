@@ -1,15 +1,16 @@
 import React from 'react';
-import { ActivityIndicator, FlatList, Platform, RefreshControl, SafeAreaView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Platform, RefreshControl, SafeAreaView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Header from '../components/Header';
 import AppCard from '../components/AppCard';
 import { useInstalledApps } from '../context/InstalledAppsContext';
 import { useAppTheme } from '../context/ThemeContext';
 
 export default function AppsScreen() {
-  const { installedApps, loading, error, isAppVisible, setAppVisible, reloadApps } = useInstalledApps();
+  const { installedApps, loading, error, isAppVisible, setAppVisible, reloadApps, activeMode } = useInstalledApps();
   const { palette } = useAppTheme();
   const [searchQuery, setSearchQuery] = React.useState('');
   const [refreshing, setRefreshing] = React.useState(false);
+  const [filterType, setFilterType] = React.useState<'all' | 'installed' | 'system'>('all');
 
   const handleRefresh = React.useCallback(async () => {
     setRefreshing(true);
@@ -23,26 +24,59 @@ export default function AppsScreen() {
   const filteredApps = React.useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
 
-    if (!query) {
-      return installedApps;
+    // First filter by selector type
+    let base = installedApps;
+    if (filterType === 'installed') {
+      base = installedApps.filter((a) => !a.systemApp);
+    } else if (filterType === 'system') {
+      base = installedApps.filter((a) => Boolean(a.systemApp));
     }
 
-    return installedApps.filter((app) => {
+    if (!query) return base;
+
+    return base.filter((app) => {
       return [app.name, app.packageName, app.subtitle]
         .filter(Boolean)
         .some((value) => value!.toLowerCase().includes(query));
     });
-  }, [installedApps, searchQuery]);
+  }, [installedApps, searchQuery, filterType]);
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: palette.background }]}>
       <Header title="Apps" />
       <View style={styles.intro}>
+        <View>
         <Text style={[styles.subtitle, { color: palette.mutedText }]}>
           {Platform.OS === 'android'
-            ? 'Installed on this device apps are listed here. Toggle them on to allow internet access, or off to block them.'
+            ? 'Installed Apps'
             : 'Installed app enumeration is only available on Android.'}
         </Text>
+        <Text style={[styles.modeHint, { color: palette.mutedText }]}>Editing {activeMode} mode allowlist</Text>
+
+        <View style={styles.selectorRow}>
+          <TouchableOpacity
+            style={[styles.selectorButton, filterType === 'all' && { borderColor: palette.border, backgroundColor: palette.surface }]}
+            onPress={() => setFilterType('all')}
+          >
+            <Text style={[styles.selectorText, { color: palette.text }]}>All  {filteredApps.length}</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.selectorButton, filterType === 'installed' && { borderColor: palette.border, backgroundColor: palette.surface }]}
+            onPress={() => setFilterType('installed')}
+          >
+            <Text style={[styles.selectorText, { color: palette.text }]}>Installed  {installedApps.filter((a) => !a.systemApp).length}</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.selectorButton, filterType === 'system' && { borderColor: palette.border, backgroundColor: palette.surface }]}
+            onPress={() => setFilterType('system')}
+          >
+            <Text style={[styles.selectorText, { color: palette.text }]}>System  {installedApps.filter((a) => a.systemApp).length}</Text>
+          </TouchableOpacity>
+        </View>
+
+        </View>
         <TextInput
           value={searchQuery}
           onChangeText={setSearchQuery}
@@ -109,6 +143,10 @@ const styles = StyleSheet.create({
     fontSize: 14,
     borderWidth: 1,
   },
+  modeHint: { marginTop: 4, fontSize: 12 },
+  selectorRow: { flexDirection: 'row', gap: 8, marginTop: 10 },
+  selectorButton: { paddingVertical: 3, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: 'transparent' },
+  selectorText: { fontSize: 13 },
   loading: { padding: 16, alignItems: 'center', justifyContent: 'center', gap: 12 },
   loadingText: { fontSize: 13 },
   error: { color: '#FF6B6B', paddingHorizontal: 16, paddingTop: 8 },
